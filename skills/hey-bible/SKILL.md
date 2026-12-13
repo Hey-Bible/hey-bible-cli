@@ -1,6 +1,6 @@
 ---
 name: hey-bible
-description: Look up, search, and reference Bible verses and Scripture via the Hey Bible API. Use when the user asks to find, quote, look up, or cross-reference Bible verses, passages, chapters, or translations, or to read their saved Hey Bible favorites, notes, verse images, or chats. Returns Scripture text and structured JSON.
+description: Look up, search, and reference Bible verses and Scripture via the Hey Bible API. Use when the user asks to find, quote, look up, or cross-reference Bible verses, passages, chapters, or translations, or to read their saved Hey Bible favorites, notes, verse images, or chats. Can also generate a new AI picture for a verse (this spends the user's Hey Bible credits, so ask first). Returns Scripture text and structured JSON.
 version: 1.0.0
 license: MIT
 compatibility: Requires Node.js and npx with network access to api.heybible.app
@@ -90,12 +90,13 @@ npx -y @hey-bible/cli tags --json
 `generate-image` draws a new AI picture for a verse and saves it to the user's
 account. **It spends the user's Hey Bible credits, so ask the user before running
 it.** It returns the new image's id, the credits charged, and a signed URL that
-works for 24 hours.
+works for 24 hours. It needs `@hey-bible/cli` 1.1.0 or later, so these examples
+pin `@^1.1.0`; an older CLI has no `generate-image` command.
 
 ```bash
-npx -y @hey-bible/cli generate-image Isaiah 40 --start-verse 31 --json
-npx -y @hey-bible/cli generate-image Psalms 23 --start-verse 1 --theme watercolor --size portrait --json
-npx -y @hey-bible/cli generate-image John 3 --start-verse 16 --theme custom --theme-content "a lantern on a hill" --json
+npx -y @hey-bible/cli@^1.1.0 generate-image Isaiah 40 --start-verse 31 --json
+npx -y @hey-bible/cli@^1.1.0 generate-image Psalms 23 --start-verse 1 --theme watercolor --size portrait --json
+npx -y @hey-bible/cli@^1.1.0 generate-image John 3 --start-verse 16 --theme custom --theme-content "a lantern on a hill" --json
 ```
 
 If `image.signedUrl` is null, the image was still saved: fetch it later with
