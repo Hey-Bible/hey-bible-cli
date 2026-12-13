@@ -1,12 +1,12 @@
 ---
 name: hey-bible
 description: Look up, search, and reference Bible verses and Scripture via the Hey Bible API. Use when the user asks to find, quote, look up, or cross-reference Bible verses, passages, chapters, or translations, or to read their saved Hey Bible favorites, notes, verse images, or chats. Can also generate a new AI picture for a verse (this spends the user's Hey Bible credits, so ask first). Returns Scripture text and structured JSON.
-version: 1.0.0
+version: 1.0.1
 license: MIT
 compatibility: Requires Node.js and npx with network access to api.heybible.app
 metadata:
   author: Hey Bible
-  version: "1.0.0"
+  version: "1.0.1"
   homepage: https://heybible.app
   openclaw:
     requires:
@@ -50,39 +50,39 @@ environment variable:
 export HEY_BIBLE_API_KEY=your_api_key_here
 ```
 
-## Method 1: CLI (preferred)
+## Using the CLI
 
-Use the `hey-bible` CLI via `npx`. No install required. **Always pass `--json`**
+Use the `hey-bible` CLI via `npx`, pinned to an exact version. No install required. **Always pass `--json`**
 so the output is structured and easy to parse.
 
 ```bash
 # Look up a verse or range (defaults to ESV)
-npx -y @hey-bible/cli search John 3 --start-verse 16 --end-verse 18 --json
+npx -y @hey-bible/cli@1.0.0 search John 3 --start-verse 16 --end-verse 18 --json
 
 # Look up a whole chapter
-npx -y @hey-bible/cli search Genesis 1 --json
+npx -y @hey-bible/cli@1.0.0 search Genesis 1 --json
 
 # List available translations, then look up in a specific one
-npx -y @hey-bible/cli bibles --json
-npx -y @hey-bible/cli search Psalms 23 --bible-id kjv --json
+npx -y @hey-bible/cli@1.0.0 bibles --json
+npx -y @hey-bible/cli@1.0.0 search Psalms 23 --bible-id kjv --json
 
 # List the books of the Bible (names, 3-letter codes, chapter counts)
-npx -y @hey-bible/cli books --json
+npx -y @hey-bible/cli@1.0.0 books --json
 ```
 
 ### Reading the user's saved data
 
 ```bash
 # Favorited verses (optionally filtered by tag)
-npx -y @hey-bible/cli favorites --json
-npx -y @hey-bible/cli favorites --tag faith --limit 10 --json
+npx -y @hey-bible/cli@1.0.0 favorites --json
+npx -y @hey-bible/cli@1.0.0 favorites --tag faith --limit 10 --json
 
 # Notes, AI-generated images, chats, and tags
-npx -y @hey-bible/cli notes --json
-npx -y @hey-bible/cli images --json
-npx -y @hey-bible/cli images --id 42 --json    # returns a 24h signed URL
-npx -y @hey-bible/cli chats --json
-npx -y @hey-bible/cli tags --json
+npx -y @hey-bible/cli@1.0.0 notes --json
+npx -y @hey-bible/cli@1.0.0 images --json
+npx -y @hey-bible/cli@1.0.0 images --id 42 --json    # returns a 24h signed URL
+npx -y @hey-bible/cli@1.0.0 chats --json
+npx -y @hey-bible/cli@1.0.0 tags --json
 ```
 
 ### Making a verse picture (spends credits)

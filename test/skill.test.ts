@@ -1,0 +1,39 @@
+import { describe, it, expect } from "vitest";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const skillDir = join(root, "skills", "hey-bible");
+const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { version: string };
+
+function markdownFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return markdownFiles(path);
+    return path.endsWith(".md") ? [path] : [];
+  });
+}
+
+// Every `npx ... @hey-bible/cli[@version]` invocation in the skill.
+const NPX_CALL = /npx\b[^\n`]*?@hey-bible\/cli(@[^\s`]*)?/g;
+
+describe("ClawHub skill", () => {
+  const files = markdownFiles(skillDir);
+  const calls = files.flatMap((file) =>
+    [...readFileSync(file, "utf8").matchAll(NPX_CALL)].map((m) => ({
+      file: relative(root, file),
+      call: m[0],
+      version: m[1]?.slice(1),
+    })),
+  );
+
+  it("invokes the CLI through npx", () => {
+    expect(calls.length).toBeGreaterThan(0);
+  });
+
+  it("pins every npx call to the version in package.json", () => {
+    const mismatched = calls.filter((c) => c.version !== pkg.version);
+    expect(mismatched, `expected every call to use @hey-bible/cli@${pkg.version}`).toEqual([]);
+  });
+});
