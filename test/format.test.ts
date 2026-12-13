@@ -14,6 +14,7 @@ import {
   formatBibles,
   formatBooks,
   formatTags,
+  formatGeneratedImage,
   renderHuman,
 } from "../src/format.js";
 
@@ -160,5 +161,30 @@ describe("renderHuman (generic fallback for complex responses)", () => {
 
   it("marks empty collections", () => {
     expect(renderHuman({ notes: [] })).toContain("(empty)");
+  });
+});
+
+describe("formatGeneratedImage", () => {
+  it("shows the id, credits charged and signed URL", () => {
+    const out = formatGeneratedImage({
+      image: { id: 7, signedUrl: "https://example.test/7.png" },
+      creditsCharged: 2,
+    });
+    expect(out).toContain("Image ID: 7");
+    expect(out).toContain("Credits charged: 2");
+    expect(out).toContain("URL: https://example.test/7.png");
+  });
+
+  it("explains a missing signed URL and points at images --id", () => {
+    const out = formatGeneratedImage({
+      image: { id: 7, signedUrl: null, signedUrlError: "storage timeout" },
+      creditsCharged: 2,
+    });
+    expect(out).toContain("not available (storage timeout)");
+    expect(out).toContain("hey-bible images --id 7");
+  });
+
+  it("handles an empty response", () => {
+    expect(formatGeneratedImage({})).toContain("No image");
   });
 });

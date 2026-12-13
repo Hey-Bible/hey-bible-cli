@@ -7,14 +7,19 @@
  */
 
 import { createRequire } from "node:module";
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import chalk from "chalk";
 import ora from "ora";
-import type { HeyBibleApi } from "@hey-bible/client";
+import type {
+  GenerateImageRequestSizeEnum,
+  GenerateImageRequestThemeEnum,
+  HeyBibleApi,
+} from "@hey-bible/client";
 import { createApi } from "./client.js";
 import {
   formatBibles,
   formatBooks,
+  formatGeneratedImage,
   formatTags,
   formatVerse,
   parseIntArg,
@@ -51,6 +56,49 @@ async function run<T>(
     console.error(chalk.red(`Error: ${message}`));
     process.exitCode = 1;
   }
+}
+
+/** Picture styles accepted by `POST /images` (mirrors GenerateImageRequestThemeEnum). */
+const IMAGE_THEMES = [
+  "hey_bible",
+  "animals",
+  "celestial",
+  "custom",
+  "fantasy",
+  "flowers",
+  "landscape",
+  "literal",
+  "medieval",
+  "minimalist",
+  "stained_glass",
+  "watercolor",
+] as const satisfies readonly GenerateImageRequestThemeEnum[];
+
+/** Image shapes accepted by `POST /images` (mirrors GenerateImageRequestSizeEnum). */
+const IMAGE_SIZES = ["portrait", "square", "landscape"] as const satisfies readonly GenerateImageRequestSizeEnum[];
+
+/**
+ * The SDK rejects non-2xx responses with a ResponseError carrying the raw
+ * `response`. A 402 from `POST /images` means the account is out of credits;
+ * turn that into an actionable message instead of the SDK's generic one.
+ */
+async function explainImageFailure(err: unknown): Promise<never> {
+  const response = (err as { response?: Response } | null)?.response;
+  if (response?.status === 402) {
+    let detail = "";
+    try {
+      const body = (await response.json()) as { error?: unknown; message?: unknown };
+      const text = body.error ?? body.message;
+      if (typeof text === "string" && text) detail = ` ${text}`;
+    } catch {
+      // No readable body; the status alone is enough.
+    }
+    throw new Error(
+      `The Hey Bible account is out of credits, so no image was made (402).${detail} ` +
+        "Add credits in the Hey Bible app, then try again.",
+    );
+  }
+  throw err;
 }
 
 export function buildProgram(): Command {
@@ -138,6 +186,66 @@ export function buildProgram(): Command {
         api.imagesGet({ id: options.id, limit: options.limit, offset: options.offset }),
       ),
     );
+
+  program
+    .command("generate-image")
+    .description(
+      "Draw an AI picture for a verse and save it to your account. SPENDS CREDITS (the cost depends on the model)",
+    )
+    .argument("<book>", 'Book name (e.g. "Isaiah", "1 Corinthians")')
+    .argument("<chapter>", "Chapter number", parseIntArg)
+    .option("-s, --start-verse <n>", "First verse of the passage", parseIntArg)
+    .option("-e, --end-verse <n>", "Last verse of the passage (defaults to --start-verse)", parseIntArg)
+    .option("-b, --bible-id <id>", "Bible translation ID (see `bibles`)")
+    .addOption(
+      new Option("--theme <theme>", "Picture style (custom draws --theme-content)").choices(IMAGE_THEMES),
+    )
+    .option("--theme-content <text>", "What to draw; required with --theme custom")
+    .addOption(
+      new Option("--size <size>", "Image shape: portrait 9:16, square 1:1, landscape 16:9").choices(
+        IMAGE_SIZES,
+      ),
+    )
+    .option("--model <id>", "Image model ID (models cost different numbers of credits)")
+    .option("--quote <text>", "Text printed on the picture (defaults to the verse text)")
+    .option("--source <text>", "Citation printed under the quote (defaults to the verse reference)")
+    .option("--copyright <text>", "Copyright line (ignored when the translation has its own)")
+    .addHelpText(
+      "after",
+      "\nThis command spends your Hey Bible account's credits each time it runs. If drawing\n" +
+        "fails after the credits are taken, they are refunded. Prints the new image ID,\n" +
+        "the credits charged and a signed URL that works for 24 hours.",
+    )
+    .action((book: string, chapter: number, options, command: Command) => {
+      // Catch this before the request: the API would reject it, and nothing
+      // that spends credits should go out with a known-bad payload.
+      if (options.theme === "custom" && !options.themeContent) {
+        command.error("error: --theme custom requires --theme-content <text>");
+      }
+      return run(
+        command,
+        (api) =>
+          api
+            .imagesPost({
+              generateImageRequest: {
+                book,
+                chapter,
+                startVerse: options.startVerse,
+                endVerse: options.endVerse,
+                bibleId: options.bibleId,
+                theme: options.theme,
+                themeContent: options.themeContent,
+                size: options.size,
+                model: options.model,
+                quote: options.quote,
+                source: options.source,
+                copyright: options.copyright,
+              },
+            })
+            .catch(explainImageFailure),
+        formatGeneratedImage,
+      );
+    });
 
   program
     .command("chats")

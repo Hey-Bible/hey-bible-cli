@@ -3,6 +3,7 @@ import { InvalidArgumentError } from "commander";
 import type {
   BiblesGet200Response,
   BooksGet200Response,
+  GenerateImageResponse,
   SearchGet200Response,
   TagsGet200Response,
 } from "@hey-bible/client";
@@ -121,6 +122,34 @@ export function formatTags(res: TagsGet200Response): string {
     return chalk.yellow("No tags found.");
   }
   return tags.map((t) => `${chalk.bold("#" + (t.name ?? "?"))}`).join("  ");
+}
+
+/**
+ * Summarize a freshly generated verse image: its id, the credits it cost, and
+ * the 24h signed URL (or why there isn't one).
+ */
+export function formatGeneratedImage(res: GenerateImageResponse): string {
+  const image = res.image;
+  if (!image) {
+    return chalk.yellow("No image returned.");
+  }
+  const lines = [
+    `${chalk.bold("Image ID:")} ${image.id ?? "?"}`,
+    `${chalk.bold("Credits charged:")} ${res.creditsCharged ?? "?"}`,
+  ];
+  if (image.signedUrl) {
+    lines.push(`${chalk.bold("URL:")} ${image.signedUrl}`);
+    lines.push(chalk.dim("The link works for 24 hours. Use `hey-bible images --id <id>` for a fresh one."));
+  } else {
+    const reason = image.signedUrlError ? ` (${image.signedUrlError})` : "";
+    lines.push(`${chalk.bold("URL:")} ${chalk.yellow(`not available${reason}`)}`);
+    lines.push(
+      chalk.dim(
+        `The image was saved. Fetch it later with \`hey-bible images --id ${image.id ?? "<id>"}\` instead of generating it again.`,
+      ),
+    );
+  }
+  return lines.join("\n");
 }
 
 /**

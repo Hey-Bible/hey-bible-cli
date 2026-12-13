@@ -17,8 +17,13 @@ const h = vi.hoisted(() => {
     notes: { notes: [] },
     images: { images: [] },
     chats: { chats: [] },
+    generatedImage: {
+      image: { id: 99, verseId: 5, signedUrl: "https://example.test/img/99.png", size: "square" },
+      creditsCharged: 3,
+    },
   };
-  return { calls, fixtures };
+  const failures: { imagesPost?: unknown } = {};
+  return { calls, fixtures, failures };
 });
 
 vi.mock("@hey-bible/client", () => {
@@ -52,6 +57,11 @@ vi.mock("@hey-bible/client", () => {
         h.calls.imagesGet = req;
         return h.fixtures.images;
       }
+      async imagesPost(req: unknown) {
+        h.calls.imagesPost = req;
+        if (h.failures.imagesPost) throw h.failures.imagesPost;
+        return h.fixtures.generatedImage;
+      }
       async chatsGet(req: unknown) {
         h.calls.chatsGet = req;
         return h.fixtures.chats;
@@ -84,6 +94,7 @@ beforeEach(() => {
     err.push(String(m));
   });
   for (const k of Object.keys(h.calls)) delete h.calls[k];
+  delete h.failures.imagesPost;
   process.env.HEY_BIBLE_API_KEY = "test-key";
   process.exitCode = 0;
 });
@@ -215,5 +226,120 @@ describe("hey-bible CLI", () => {
     expect(h.calls.favoritesGet).toBeUndefined();
     expect(stderr.join("")).toMatch(/1 and 100/);
     stderrSpy.mockRestore();
+  });
+
+  describe("generate-image", () => {
+    function captureStderr() {
+      const stderr: string[] = [];
+      const spy = vi.spyOn(process.stderr, "write").mockImplementation((chunk: unknown) => {
+        stderr.push(String(chunk));
+        return true;
+      });
+      return { stderr, spy };
+    }
+
+    it("forwards the passage and image options to imagesPost", async () => {
+      await cli(
+        "generate-image", "Isaiah", "40",
+        "--start-verse", "31", "--end-verse", "31", "--bible-id", "esv",
+        "--theme", "watercolor", "--size", "portrait", "--model", "flux-2-pro",
+        "--quote", "They shall mount up", "--source", "Isa 40:31", "--copyright", "(c) me",
+        "--json",
+      );
+      expect(h.calls.imagesPost).toEqual({
+        generateImageRequest: {
+          book: "Isaiah",
+          chapter: 40,
+          startVerse: 31,
+          endVerse: 31,
+          bibleId: "esv",
+          theme: "watercolor",
+          themeContent: undefined,
+          size: "portrait",
+          model: "flux-2-pro",
+          quote: "They shall mount up",
+          source: "Isa 40:31",
+          copyright: "(c) me",
+        },
+      });
+      expect(JSON.parse(out.join("\n"))).toEqual(h.fixtures.generatedImage);
+      expect(process.exitCode).toBe(0);
+    });
+
+    it("prints the image id, credits charged and signed URL by default", async () => {
+      await cli("generate-image", "John", "3", "-s", "16");
+      const text = out.join("\n");
+      expect(text).toContain("Image ID: 99");
+      expect(text).toContain("Credits charged: 3");
+      expect(text).toContain("URL: https://example.test/img/99.png");
+    });
+
+    it("passes --theme custom with --theme-content", async () => {
+      await cli("generate-image", "Psalms", "23", "--theme", "custom", "--theme-content", "a shepherd at dusk", "--json");
+      expect(h.calls.imagesPost).toMatchObject({
+        generateImageRequest: { theme: "custom", themeContent: "a shepherd at dusk" },
+      });
+    });
+
+    it("refuses --theme custom without --theme-content before spending credits", async () => {
+      const { stderr, spy } = captureStderr();
+      await expect(cli("generate-image", "Psalms", "23", "--theme", "custom")).rejects.toMatchObject({
+        exitCode: 1,
+      });
+      expect(h.calls.imagesPost).toBeUndefined();
+      expect(stderr.join("")).toMatch(/--theme-content/);
+      spy.mockRestore();
+    });
+
+    it("rejects an unknown --size without calling the API", async () => {
+      const { stderr, spy } = captureStderr();
+      await expect(cli("generate-image", "John", "3", "--size", "huge")).rejects.toMatchObject({
+        code: "commander.invalidArgument",
+      });
+      expect(h.calls.imagesPost).toBeUndefined();
+      expect(stderr.join("")).toMatch(/portrait, square, landscape/);
+      spy.mockRestore();
+    });
+
+    it("rejects an unknown --theme without calling the API", async () => {
+      const { spy } = captureStderr();
+      await expect(cli("generate-image", "John", "3", "--theme", "neon")).rejects.toMatchObject({
+        code: "commander.invalidArgument",
+      });
+      expect(h.calls.imagesPost).toBeUndefined();
+      spy.mockRestore();
+    });
+
+    it("explains a 402 as running out of credits", async () => {
+      h.failures.imagesPost = Object.assign(new Error("Response returned an error code"), {
+        response: new Response(JSON.stringify({ error: "Not enough credits." }), { status: 402 }),
+      });
+      await cli("generate-image", "John", "3");
+      expect(process.exitCode).toBe(1);
+      const text = err.join("\n");
+      expect(text).toMatch(/out of credits/);
+      expect(text).toContain("Not enough credits.");
+    });
+
+    it("passes other API errors through unchanged", async () => {
+      h.failures.imagesPost = Object.assign(new Error("Response returned an error code"), {
+        response: new Response("{}", { status: 500 }),
+      });
+      await cli("generate-image", "John", "3");
+      expect(process.exitCode).toBe(1);
+      expect(err.join("\n")).toContain("Response returned an error code");
+    });
+
+    it("says it spends credits in --help", async () => {
+      const chunks: string[] = [];
+      const spy = vi.spyOn(process.stdout, "write").mockImplementation((chunk: unknown) => {
+        chunks.push(String(chunk));
+        return true;
+      });
+      await expect(cli("generate-image", "--help")).rejects.toMatchObject({ code: "commander.helpDisplayed" });
+      spy.mockRestore();
+      expect(chunks.join("")).toMatch(/SPENDS CREDITS/);
+      expect(chunks.join("")).toMatch(/credits each time it runs/);
+    });
   });
 });

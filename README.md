@@ -69,6 +69,7 @@ hey-bible search "1 Corinthians" 13 --json
 | `favorites` | List favorited verses with notes, images, conversations, and tags. |
 | `notes` | List your verse notes. |
 | `images` | List AI-generated verse images (use `--id` for a signed URL). |
+| `generate-image <book> <chapter>` | Draw a new AI picture for a verse and save it to your account. **Spends credits.** |
 | `chats` | List chat conversations with verse context. |
 | `tags` | List the tags you use to organize favorites. |
 
@@ -79,6 +80,29 @@ hey-bible search "1 Corinthians" 13 --json
 | `-s, --start-verse <n>` | Starting verse number. |
 | `-e, --end-verse <n>` | Ending verse number. |
 | `-b, --bible-id <id>` | Translation ID (defaults to ESV; see `hey-bible bibles`). |
+
+### `generate-image` options
+
+Each run spends your account's credits (the cost depends on the model; credits
+are refunded if drawing fails). It prints the new image ID, the credits charged,
+and a signed URL that works for 24 hours.
+
+```bash
+hey-bible generate-image Isaiah 40 --start-verse 31 --theme watercolor --size portrait
+```
+
+| Flag | Description |
+|------|-------------|
+| `-s, --start-verse <n>` | First verse of the passage. |
+| `-e, --end-verse <n>` | Last verse of the passage (defaults to `--start-verse`). |
+| `-b, --bible-id <id>` | Translation ID (see `hey-bible bibles`). |
+| `--theme <theme>` | Picture style: `hey_bible`, `animals`, `celestial`, `custom`, `fantasy`, `flowers`, `landscape`, `literal`, `medieval`, `minimalist`, `stained_glass`, `watercolor`. |
+| `--theme-content <text>` | What to draw. Required with `--theme custom`. |
+| `--size <size>` | `portrait` (9:16), `square` (1:1) or `landscape` (16:9). |
+| `--model <id>` | Image model ID. Models cost different numbers of credits. |
+| `--quote <text>` | Text printed on the picture (defaults to the verse text). |
+| `--source <text>` | Citation under the quote (defaults to the verse reference). |
+| `--copyright <text>` | Copyright line (ignored when the translation has its own). |
 
 ### Global options
 
