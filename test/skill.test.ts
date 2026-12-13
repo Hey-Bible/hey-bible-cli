@@ -15,8 +15,9 @@ function markdownFiles(dir: string): string[] {
   });
 }
 
-// Every `npx ... @hey-bible/cli[@version]` invocation in the skill.
-const NPX_CALL = /npx\b[^\n`]*?@hey-bible\/cli(@[^\s`]*)?/g;
+// Every `npx ... @hey-bible/cli[@version]` invocation in the skill. The lookahead
+// keeps sibling packages such as `@hey-bible/client` from matching.
+const NPX_CALL = /npx\b[^\n`]*?@hey-bible\/cli(?![\w-])(@[^\s`]*)?/g;
 
 describe("ClawHub skill", () => {
   const files = markdownFiles(skillDir);
