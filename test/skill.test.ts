@@ -38,3 +38,24 @@ describe("ClawHub skill", () => {
     expect(mismatched, `expected every call to use @hey-bible/cli@${pkg.version}`).toEqual([]);
   });
 });
+
+describe("default translation", () => {
+  // The API's default Bible is CSB (defaultBible in hey-bible-app's
+  // supabase/functions/_shared/bibles.ts). The docs used to say ESV, which sent
+  // agents to the wrong translation.
+  const docs = [
+    ...markdownFiles(skillDir),
+    join(root, "README.md"),
+    join(root, "src", "program.ts"),
+  ];
+
+  it("is never described as ESV", () => {
+    const wrong = docs.filter((file) => /defaults? to ESV/i.test(readFileSync(file, "utf8")));
+    expect(wrong.map((file) => relative(root, file))).toEqual([]);
+  });
+
+  it("is described as CSB where the search docs name it", () => {
+    const skill = readFileSync(join(skillDir, "SKILL.md"), "utf8");
+    expect(skill).toMatch(/defaults to CSB/);
+  });
+});

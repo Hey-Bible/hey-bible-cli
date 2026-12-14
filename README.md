@@ -79,7 +79,7 @@ hey-bible search "1 Corinthians" 13 --json
 |------|-------------|
 | `-s, --start-verse <n>` | Starting verse number. |
 | `-e, --end-verse <n>` | Ending verse number. |
-| `-b, --bible-id <id>` | Translation ID (defaults to ESV; see `hey-bible bibles`). |
+| `-b, --bible-id <id>` | Translation ID (defaults to CSB; see `hey-bible bibles`). |
 
 ### `generate-image` options
 
@@ -155,9 +155,21 @@ npm run build
 Releases are automated via GitHub Actions. Pushing a `v*` tag will run the tests,
 build, create a GitHub release, and publish to npm with the version from the tag.
 
+Before tagging, set the new version in `package.json` and pin every `npx` call in
+`skills/hey-bible/` to it. The skill test fails until the two match, so the
+skill never runs a version other than the one you released.
+
 ```bash
-git tag v1.0.0
-git push origin main --tags
+npm version 1.2.0 --no-git-tag-version   # then update the @hey-bible/cli@… pins in skills/
+# merge that, then tag the merge commit:
+git tag v1.2.0
+git push origin v1.2.0
+```
+
+Once npm has the release, republish the skill:
+
+```bash
+clawhub publish skills/hey-bible --owner hey-bible
 ```
 
 You'll need an `NPM_TOKEN` secret configured in the repository settings.

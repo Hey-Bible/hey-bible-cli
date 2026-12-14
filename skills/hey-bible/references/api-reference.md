@@ -15,7 +15,7 @@ CLI: `hey-bible search <book> <chapter> [--start-verse n] [--end-verse n] [--bib
 | `chapter` | yes | chapter number |
 | `start_verse` | no | defaults to 1 |
 | `end_verse` | no | defaults to the last verse in the chapter |
-| `bible_id` | no | defaults to ESV; see `bibles` |
+| `bible_id` | no | defaults to CSB; see `bibles` |
 
 Returns `{ verse: { book, chapter, startVerse, endVerse, bibleId, content, isFavorite, ... } }`.
 `content` is HTML. **Side effect:** saves the passage to the user's account.

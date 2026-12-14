@@ -135,7 +135,7 @@ export function buildProgram(): Command {
     .argument("<chapter>", "Chapter number", parseIntArg)
     .option("-s, --start-verse <n>", "Starting verse number", parseIntArg)
     .option("-e, --end-verse <n>", "Ending verse number", parseIntArg)
-    .option("-b, --bible-id <id>", "Bible translation ID (defaults to ESV; see `bibles`)")
+    .option("-b, --bible-id <id>", "Bible translation ID (defaults to CSB; see `bibles`)")
     .action((book: string, chapter: number, options, command: Command) =>
       run(
         command,
