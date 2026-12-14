@@ -159,15 +159,32 @@ npm run build
 
 ## Releasing
 
-Releases are automated via GitHub Actions. Pushing a `v*` tag will run the tests,
-build, create a GitHub release, and publish to npm with the version from the tag.
+Releases are automated via GitHub Actions. Pushing a `v*` tag runs the tests,
+builds, creates a GitHub release, and publishes to npm with the version from the
+tag. npm accepts the publish through
+[trusted publishing](https://docs.npmjs.com/trusted-publishers) from
+`release.yml`, so no npm token is stored in the repository.
 
-```bash
-git tag v1.0.0
-git push origin main --tags
-```
+1. Tag `main` and push the tag:
 
-You'll need an `NPM_TOKEN` secret configured in the repository settings.
+   ```bash
+   git tag v1.3.0
+   git push origin v1.3.0
+   ```
+
+2. Once npm has the release, set `package.json` to that version and pin every
+   `npx` call in `skills/hey-bible/` to it. `test/skill.test.ts` fails until
+   the two match, so the skill only ever runs a version that's on npm.
+
+   ```bash
+   npm version 1.3.0 --no-git-tag-version   # then update the @hey-bible/cli@… pins in skills/
+   ```
+
+3. After that's merged, republish the skill:
+
+   ```bash
+   clawhub publish skills/hey-bible --owner hey-bible
+   ```
 
 ## License
 
