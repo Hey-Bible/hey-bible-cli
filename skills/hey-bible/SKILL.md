@@ -90,8 +90,8 @@ npx -y @hey-bible/cli@1.1.0 tags --json
 `generate-image` draws a new AI picture for a verse and saves it to the user's
 account. **It spends the user's Hey Bible credits, so ask the user before running
 it.** It returns the new image's id, the credits charged, and a signed URL that
-works for 24 hours. It needs `@hey-bible/cli` 1.1.0 or later, so these examples
-pin `@^1.1.0`; an older CLI has no `generate-image` command.
+works for 24 hours. It was added in `@hey-bible/cli` 1.1.0; an older CLI has no
+`generate-image` command.
 
 ```bash
 npx -y @hey-bible/cli@1.1.0 generate-image Isaiah 40 --start-verse 31 --json
