@@ -51,6 +51,9 @@ You can also pass it per-command with `--api-key`. Get your key from
 # Look up a verse range
 hey-bible search John 3 --start-verse 16 --end-verse 18
 
+# Look up a passage that crosses chapters (Genesis 8:20-9:17)
+hey-bible search Genesis 8 --start-verse 20 --end-chapter 9 --end-verse 17
+
 # List available translations and books
 hey-bible bibles
 hey-bible books
@@ -66,10 +69,12 @@ hey-bible search "1 Corinthians" 13 --json
 | `bibles` | List available Bible translations. |
 | `books` | List the 66 books with their 3-letter codes and chapter counts. |
 | `search <book> <chapter>` | Look up verses. Saves the lookup to your account. |
+| `verses` | List the verses you've looked up, most recent first (`--id` adds its notes and images). |
 | `favorites` | List favorited verses with notes, images, conversations, and tags. |
 | `notes` | List your verse notes. |
 | `images` | List AI-generated verse images (use `--id` for a signed URL). |
 | `generate-image <book> <chapter>` | Draw a new AI picture for a verse and save it to your account. **Spends credits.** |
+| `credits` | Show your credit balance and what an image costs with each model. |
 | `chats` | List chat conversations with verse context. |
 | `tags` | List the tags you use to organize favorites. |
 
@@ -78,14 +83,16 @@ hey-bible search "1 Corinthians" 13 --json
 | Flag | Description |
 |------|-------------|
 | `-s, --start-verse <n>` | Starting verse number. |
-| `-e, --end-verse <n>` | Ending verse number. |
-| `-b, --bible-id <id>` | Translation ID (defaults to ESV; see `hey-bible bibles`). |
+| `-e, --end-verse <n>` | Ending verse number (in `--end-chapter`, if set). |
+| `--end-chapter <n>` | Chapter the passage ends in, for a passage that crosses chapters (at most five chapters). |
+| `-b, --bible-id <id>` | Translation ID (defaults to CSB; see `hey-bible bibles`). |
 
 ### `generate-image` options
 
 Each run spends your account's credits (the cost depends on the model; credits
 are refunded if drawing fails). It prints the new image ID, the credits charged,
-and a signed URL that works for 24 hours.
+and a signed URL that works for 24 hours. Run `hey-bible credits` first to see
+your balance and what each `--model` costs.
 
 ```bash
 hey-bible generate-image Isaiah 40 --start-verse 31 --theme watercolor --size portrait
