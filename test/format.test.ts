@@ -15,6 +15,7 @@ import {
   formatBooks,
   formatTags,
   formatGeneratedImage,
+  formatCredits,
   renderHuman,
 } from "../src/format.js";
 
@@ -89,6 +90,18 @@ describe("formatReference", () => {
   it("collapses a range whose start equals its end", () => {
     expect(formatReference("John", 3, 16, 16)).toBe("John 3:16");
   });
+
+  it("formats a passage that crosses chapters", () => {
+    expect(formatReference("Genesis", 8, 20, 17, 9)).toBe("Genesis 8:20-9:17");
+  });
+
+  it("formats whole chapters", () => {
+    expect(formatReference("Ruth", 1, undefined, undefined, 4)).toBe("Ruth 1-4");
+  });
+
+  it("treats an end chapter equal to the start as one chapter", () => {
+    expect(formatReference("John", 3, 16, 18, 3)).toBe("John 3:16-18");
+  });
 });
 
 describe("formatVerse", () => {
@@ -109,8 +122,51 @@ describe("formatVerse", () => {
     expect(out).toContain("esv");
   });
 
+  it("prints where a cross-chapter passage starts and ends", () => {
+    const out = formatVerse({
+      verse: {
+        book: "Isaiah",
+        chapter: 52,
+        startChapter: 52,
+        endChapter: 53,
+        startVerse: 13,
+        endVerse: 12,
+        content: "<sup>13</sup>See, my servant <sup>53:1</sup>Who has believed",
+      },
+    });
+    expect(out).toContain("Isaiah 52:13-53:12");
+  });
+
+  it("falls back to the deprecated chapter field", () => {
+    const out = formatVerse({ verse: { book: "John", chapter: 3, startVerse: 16, endVerse: 16 } });
+    expect(out).toContain("John 3:16");
+  });
+
   it("handles an empty response", () => {
     expect(formatVerse({})).toContain("No verse");
+  });
+});
+
+describe("formatCredits", () => {
+  it("shows the balance and each model's cost, marking ones the balance can't cover", () => {
+    const out = formatCredits({
+      balance: 4,
+      imageModels: [
+        { id: "flux-2-pro", name: "Flux 2 Pro", costCredits: 3 },
+        { id: "gpt-image-2", name: "GPT Image 2", costCredits: 12 },
+      ],
+    });
+    expect(out).toContain("Balance: 4 credits");
+    expect(out).toMatch(/flux-2-pro\s+Flux 2 Pro\s+3$/m);
+    expect(out).toMatch(/gpt-image-2\s+GPT Image 2\s+12\s+\(not enough credits\)/);
+  });
+
+  it("says credit, not credits, for a balance of one", () => {
+    expect(formatCredits({ balance: 1, imageModels: [] })).toBe("Balance: 1 credit");
+  });
+
+  it("shows only the balance when there are no models", () => {
+    expect(formatCredits({ balance: 0, imageModels: [] })).toBe("Balance: 0 credits");
   });
 });
 

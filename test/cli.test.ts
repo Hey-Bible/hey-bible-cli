@@ -21,8 +21,16 @@ const h = vi.hoisted(() => {
       image: { id: 99, verseId: 5, signedUrl: "https://example.test/img/99.png", size: "square" },
       creditsCharged: 3,
     },
+    credits: {
+      balance: 5,
+      imageModels: [
+        { id: "flux-2-pro", name: "Flux 2 Pro", costCredits: 3 },
+        { id: "gpt-image-2", name: "GPT Image 2", costCredits: 12 },
+      ],
+    },
+    verses: { verses: [], count: 0, offset: 0, limit: 10 },
   };
-  const failures: { imagesPost?: unknown } = {};
+  const failures: { imagesPost?: unknown; searchGet?: unknown } = {};
   return { calls, fixtures, failures };
 });
 
@@ -43,7 +51,16 @@ vi.mock("@hey-bible/client", () => {
       }
       async searchGet(req: unknown) {
         h.calls.searchGet = req;
+        if (h.failures.searchGet) throw h.failures.searchGet;
         return h.fixtures.search;
+      }
+      async versesGet(req: unknown) {
+        h.calls.versesGet = req;
+        return h.fixtures.verses;
+      }
+      async creditsGet() {
+        h.calls.creditsGet = true;
+        return h.fixtures.credits;
       }
       async favoritesGet(req: unknown) {
         h.calls.favoritesGet = req;
@@ -84,6 +101,16 @@ async function cli(...args: string[]): Promise<void> {
   await buildProgram().parseAsync(["node", "hey-bible", ...args]);
 }
 
+/** Commander writes parse errors straight to stderr; collect them for assertions. */
+function captureStderr() {
+  const stderr: string[] = [];
+  const spy = vi.spyOn(process.stderr, "write").mockImplementation((chunk: unknown) => {
+    stderr.push(String(chunk));
+    return true;
+  });
+  return { stderr, spy };
+}
+
 beforeEach(() => {
   out = [];
   err = [];
@@ -95,6 +122,7 @@ beforeEach(() => {
   });
   for (const k of Object.keys(h.calls)) delete h.calls[k];
   delete h.failures.imagesPost;
+  delete h.failures.searchGet;
   process.env.HEY_BIBLE_API_KEY = "test-key";
   process.exitCode = 0;
 });
@@ -133,11 +161,113 @@ describe("hey-bible CLI", () => {
     await cli("search", "John", "3", "--start-verse", "16", "--end-verse", "18", "--bible-id", "esv", "--json");
     expect(h.calls.searchGet).toEqual({
       book: "John",
-      chapter: 3,
+      startChapter: 3,
       startVerse: 16,
       endVerse: 18,
       bibleId: "esv",
     });
+  });
+
+  it("search sends start_chapter, not the deprecated chapter", async () => {
+    await cli("search", "John", "3", "--json");
+    const req = h.calls.searchGet as Record<string, unknown>;
+    expect(req.startChapter).toBe(3);
+    expect(req.chapter).toBeUndefined();
+    expect(req.endChapter).toBeUndefined();
+  });
+
+  it("search --end-chapter asks for a passage that crosses chapters", async () => {
+    await cli("search", "Genesis", "8", "-s", "20", "--end-chapter", "9", "-e", "17", "--json");
+    expect(h.calls.searchGet).toEqual({
+      book: "Genesis",
+      startChapter: 8,
+      endChapter: 9,
+      startVerse: 20,
+      endVerse: 17,
+    });
+  });
+
+  it("search (human) prints a cross-chapter reference", async () => {
+    const saved = h.fixtures.search;
+    h.fixtures.search = {
+      verse: {
+        book: "Genesis",
+        chapter: 8,
+        startChapter: 8,
+        endChapter: 9,
+        startVerse: 20,
+        endVerse: 17,
+        bibleId: "web",
+        content: "<sup>20</sup>Noah built an altar <sup>9:1</sup>God blessed Noah",
+      },
+    } as typeof saved;
+    try {
+      await cli("search", "Genesis", "8", "-s", "20", "--end-chapter", "9", "-e", "17");
+    } finally {
+      h.fixtures.search = saved;
+    }
+    expect(out.join("\n")).toContain("Genesis 8:20-9:17");
+  });
+
+  it("search refuses an --end-chapter before the chapter without calling the API", async () => {
+    const { stderr, spy } = captureStderr();
+    await expect(cli("search", "Genesis", "9", "--end-chapter", "8")).rejects.toMatchObject({ exitCode: 1 });
+    expect(h.calls.searchGet).toBeUndefined();
+    expect(stderr.join("")).toMatch(/--end-chapter \(8\) must not be before chapter 9/);
+    spy.mockRestore();
+  });
+
+  it("search shows the API's own message for a bad request", async () => {
+    h.failures.searchGet = Object.assign(new Error("Response returned an error code"), {
+      response: new Response(JSON.stringify({ error: "A passage can span at most 5 chapters" }), {
+        status: 400,
+      }),
+    });
+    await cli("search", "Genesis", "1", "--end-chapter", "9");
+    expect(process.exitCode).toBe(1);
+    expect(err.join("\n")).toContain("A passage can span at most 5 chapters (400)");
+  });
+
+  it("search --help names CSB as the default translation", async () => {
+    const chunks: string[] = [];
+    const spy = vi.spyOn(process.stdout, "write").mockImplementation((chunk: unknown) => {
+      chunks.push(String(chunk));
+      return true;
+    });
+    await expect(cli("search", "--help")).rejects.toMatchObject({ code: "commander.helpDisplayed" });
+    spy.mockRestore();
+    const help = chunks.join("");
+    expect(help).toMatch(/defaults to CSB/);
+    expect(help).not.toMatch(/ESV/);
+    expect(help).toMatch(/--end-chapter/);
+  });
+
+  it("credits --json prints the raw balance and prices", async () => {
+    await cli("credits", "--json");
+    expect(h.calls.creditsGet).toBe(true);
+    expect(JSON.parse(out.join("\n"))).toEqual(h.fixtures.credits);
+  });
+
+  it("credits (human) shows the balance and each model's cost", async () => {
+    await cli("credits");
+    const text = out.join("\n");
+    expect(text).toContain("Balance: 5 credits");
+    expect(text).toMatch(/flux-2-pro\s+Flux 2 Pro\s+3/);
+    expect(text).toMatch(/gpt-image-2.*not enough credits/);
+  });
+
+  it("verses forwards numeric id/limit/offset", async () => {
+    await cli("verses", "--id", "7", "--limit", "5", "--offset", "10", "--json");
+    expect(h.calls.versesGet).toEqual({ id: 7, limit: 5, offset: 10 });
+  });
+
+  it("verses rejects an out-of-range --limit before calling the API", async () => {
+    const { spy } = captureStderr();
+    await expect(cli("verses", "--limit", "500")).rejects.toMatchObject({
+      code: "commander.invalidArgument",
+    });
+    expect(h.calls.versesGet).toBeUndefined();
+    spy.mockRestore();
   });
 
   it("search (human) renders the verse", async () => {
@@ -229,14 +359,6 @@ describe("hey-bible CLI", () => {
   });
 
   describe("generate-image", () => {
-    function captureStderr() {
-      const stderr: string[] = [];
-      const spy = vi.spyOn(process.stderr, "write").mockImplementation((chunk: unknown) => {
-        stderr.push(String(chunk));
-        return true;
-      });
-      return { stderr, spy };
-    }
 
     it("forwards the passage and image options to imagesPost", async () => {
       await cli(
@@ -319,6 +441,7 @@ describe("hey-bible CLI", () => {
       const text = err.join("\n");
       expect(text).toMatch(/out of credits/);
       expect(text).toContain("Not enough credits.");
+      expect(text).toContain("hey-bible credits");
     });
 
     it("passes other API errors through unchanged", async () => {
