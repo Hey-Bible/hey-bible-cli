@@ -3,6 +3,7 @@ import { InvalidArgumentError } from "commander";
 import type {
   BiblesGet200Response,
   BooksGet200Response,
+  CreditBalance,
   GenerateImageResponse,
   SearchGet200Response,
   TagsGet200Response,
@@ -58,14 +59,24 @@ export function parseLimit(value: string): number {
   return n;
 }
 
-/** Build a human-readable reference like "John 3:16-18" or "Genesis 1". */
+/**
+ * Build a human-readable reference like "John 3:16-18" or "Genesis 1". Pass
+ * endChapter for a passage that crosses chapters: "Genesis 8:20-9:17", or
+ * "Ruth 1-3" for whole chapters.
+ */
 export function formatReference(
   book?: string,
   chapter?: number,
   startVerse?: number,
   endVerse?: number,
+  endChapter?: number,
 ): string {
   let ref = `${book ?? "?"} ${chapter ?? "?"}`;
+  if (endChapter != null && chapter != null && endChapter !== chapter) {
+    if (startVerse == null) return `${ref}-${endChapter}`;
+    ref += `:${startVerse}-${endChapter}`;
+    return endVerse != null ? `${ref}:${endVerse}` : ref;
+  }
   if (startVerse != null) {
     ref += `:${startVerse}`;
     if (endVerse != null && endVerse !== startVerse) {
@@ -80,7 +91,15 @@ export function formatVerse(res: SearchGet200Response): string {
   if (!v) {
     return chalk.yellow("No verse returned.");
   }
-  const ref = formatReference(v.book, v.chapter, v.startVerse, v.endVerse);
+  // start_chapter/end_chapter came with cross-chapter passages; chapter is the
+  // deprecated single-chapter field, kept as a fallback.
+  const ref = formatReference(
+    v.book,
+    v.startChapter ?? v.chapter,
+    v.startVerse,
+    v.endVerse,
+    v.endChapter,
+  );
   const heading = chalk.bold.cyan(ref) + (v.bibleId ? chalk.dim(`  (${v.bibleId})`) : "");
   const star = v.isFavorite ? chalk.yellow(" ★") : "";
   return `${heading}${star}\n\n${stripHtml(v.content ?? "")}`;
@@ -114,6 +133,26 @@ export function formatBooks(res: BooksGet200Response): string {
       return `${code} ${name} ${chapters}`;
     })
     .join("\n");
+}
+
+/** The credit balance, then each image model's cost, cheapest first (the API's order). */
+export function formatCredits(res: CreditBalance): string {
+  const balance = res.balance ?? 0;
+  const lines = [`${chalk.bold("Balance:")} ${balance} ${balance === 1 ? "credit" : "credits"}`];
+  const models = res.imageModels ?? [];
+  if (models.length === 0) {
+    return lines.join("\n");
+  }
+  const idWidth = Math.max(...models.map((m) => m.id.length));
+  const nameWidth = Math.max(...models.map((m) => m.name.length));
+  lines.push("", chalk.bold("Credits per image (use the ID with generate-image --model):"));
+  for (const m of models) {
+    const affordable = m.costCredits <= balance;
+    const cost = `${m.costCredits}`.padStart(3);
+    const row = `  ${chalk.cyan(m.id.padEnd(idWidth))}  ${m.name.padEnd(nameWidth)}  ${cost}`;
+    lines.push(affordable ? row : chalk.dim(`${row}  (not enough credits)`));
+  }
+  return lines.join("\n");
 }
 
 export function formatTags(res: TagsGet200Response): string {

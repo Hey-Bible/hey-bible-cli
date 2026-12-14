@@ -19,6 +19,7 @@ import { createApi } from "./client.js";
 import {
   formatBibles,
   formatBooks,
+  formatCredits,
   formatGeneratedImage,
   formatTags,
   formatVerse,
@@ -52,10 +53,28 @@ async function run<T>(
     printResult(data, Boolean(opts.json), formatter as ((d: unknown) => string) | undefined);
   } catch (err) {
     spinner?.stop();
-    const message = err instanceof Error ? err.message : String(err);
-    console.error(chalk.red(`Error: ${message}`));
+    console.error(chalk.red(`Error: ${await describeError(err)}`));
     process.exitCode = 1;
   }
+}
+
+/**
+ * The SDK rejects a non-2xx response with a ResponseError whose message is only
+ * "Response returned an error code". The API's JSON body says what was wrong
+ * (e.g. a passage over five chapters), so show that, with the status.
+ */
+async function describeError(err: unknown): Promise<string> {
+  const fallback = err instanceof Error ? err.message : String(err);
+  const response = (err as { response?: Response } | null)?.response;
+  if (!response || typeof response.status !== "number" || response.bodyUsed) return fallback;
+  try {
+    const body = (await response.json()) as { error?: unknown; message?: unknown };
+    const text = body.error ?? body.message;
+    if (typeof text === "string" && text) return `${text} (${response.status})`;
+  } catch {
+    // No readable body; the SDK's message is all there is.
+  }
+  return fallback;
 }
 
 /** Picture styles accepted by `POST /images` (mirrors GenerateImageRequestThemeEnum). */
@@ -95,7 +114,7 @@ async function explainImageFailure(err: unknown): Promise<never> {
     }
     throw new Error(
       `The Hey Bible account is out of credits, so no image was made (402).${detail} ` +
-        "Add credits in the Hey Bible app, then try again.",
+        "Add credits in the Hey Bible app, then try again. `hey-bible credits` shows the balance and each model's cost.",
     );
   }
   throw err;
@@ -132,24 +151,57 @@ export function buildProgram(): Command {
     .command("search")
     .description("Look up verses by book and chapter (saves the lookup to your account)")
     .argument("<book>", 'Book name (e.g. "John", "Genesis", "1 Corinthians")')
-    .argument("<chapter>", "Chapter number", parseIntArg)
+    .argument("<chapter>", "Chapter number (where the passage starts)", parseIntArg)
     .option("-s, --start-verse <n>", "Starting verse number", parseIntArg)
-    .option("-e, --end-verse <n>", "Ending verse number", parseIntArg)
+    .option("-e, --end-verse <n>", "Ending verse number (in --end-chapter, if set)", parseIntArg)
+    .option(
+      "--end-chapter <n>",
+      "Chapter the passage ends in, for a passage that crosses chapters (at most five chapters)",
+      parseIntArg,
+    )
     .option("-b, --bible-id <id>", "Bible translation ID (defaults to CSB; see `bibles`)")
-    .action((book: string, chapter: number, options, command: Command) =>
-      run(
+    .addHelpText(
+      "after",
+      "\nExamples:\n" +
+        "  hey-bible search John 3 -s 16 -e 18                    John 3:16-18\n" +
+        "  hey-bible search Genesis 8 -s 20 --end-chapter 9 -e 17  Genesis 8:20-9:17\n" +
+        "  hey-bible search Ruth 1 --end-chapter 4                 the whole book of Ruth",
+    )
+    .action((book: string, chapter: number, options, command: Command) => {
+      if (options.endChapter != null && options.endChapter < chapter) {
+        command.error(`error: --end-chapter (${options.endChapter}) must not be before chapter ${chapter}`);
+      }
+      return run(
         command,
         (api) =>
           api.searchGet({
             book,
-            chapter,
+            startChapter: chapter,
+            endChapter: options.endChapter,
             startVerse: options.startVerse,
             endVerse: options.endVerse,
             bibleId: options.bibleId,
           }),
         formatVerse,
+      );
+    });
+
+  program
+    .command("verses")
+    .description("List the verses saved to your account, most recent first (every search saves one)")
+    .option("-i, --id <n>", "Specific saved verse ID, returned with its notes and images", parseIntArg)
+    .option("-l, --limit <n>", "Number to return (1-100)", parseLimit)
+    .option("-o, --offset <n>", "Number to skip for pagination", parseIntArg)
+    .action((options, command: Command) =>
+      run(command, (api) =>
+        api.versesGet({ id: options.id, limit: options.limit, offset: options.offset }),
       ),
     );
+
+  program
+    .command("credits")
+    .description("Show your credit balance and what an image costs with each model (free)")
+    .action((_opts, command: Command) => run(command, (api) => api.creditsGet(), formatCredits));
 
   program
     .command("favorites")
@@ -214,7 +266,8 @@ export function buildProgram(): Command {
       "after",
       "\nThis command spends your Hey Bible account's credits each time it runs. If drawing\n" +
         "fails after the credits are taken, they are refunded. Prints the new image ID,\n" +
-        "the credits charged and a signed URL that works for 24 hours.",
+        "the credits charged and a signed URL that works for 24 hours. Run `hey-bible credits`\n" +
+        "first to see the balance and what each --model costs.",
     )
     .action((book: string, chapter: number, options, command: Command) => {
       // Catch this before the request: the API would reject it, and nothing
