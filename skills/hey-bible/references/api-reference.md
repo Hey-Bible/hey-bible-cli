@@ -1,7 +1,8 @@
 # Hey Bible API reference
 
 Base URL: `https://api.heybible.app` · Auth: header `X-Hey-Bible-Api-Key`
-(the CLI handles auth from `HEY_BIBLE_API_KEY`). All endpoints are `GET`.
+(the CLI handles auth from `HEY_BIBLE_API_KEY`). Every endpoint is `GET` except
+`POST /images` (`generate-image`).
 
 ## Endpoints
 
@@ -36,6 +37,29 @@ CLI options: `--id`, `--limit`, `--offset`.
 
 ### `images` — AI-generated verse images
 CLI options: `--id` (returns a 24h signed URL), `--limit`, `--offset`.
+
+### `generate-image` — draw a verse picture (`POST /images`)
+CLI: `hey-bible generate-image <book> <chapter> [--start-verse n] [--end-verse n] [--bible-id id] [--theme t] [--theme-content text] [--size s] [--model id] [--quote text] [--source text] [--copyright text] --json`
+
+**Spends the account's credits** (the cost depends on the model; refunded if
+drawing fails). Ask the user first.
+
+| Param | Required | Notes |
+|-------|----------|-------|
+| `book`, `chapter` | yes | the passage to draw |
+| `start_verse` / `end_verse` | no | `end_verse` defaults to `start_verse` |
+| `bible_id` | no | see `bibles` |
+| `theme` | no | `hey_bible` (default), `animals`, `celestial`, `custom`, `fantasy`, `flowers`, `landscape`, `literal`, `medieval`, `minimalist`, `stained_glass`, `watercolor` |
+| `theme_content` | with `custom` | what to draw |
+| `size` | no | `portrait` (9:16), `square` (1:1, default), `landscape` (16:9) |
+| `model` | no | image model ID; models cost different numbers of credits |
+| `quote` | no | text on the picture; defaults to the verse text (≤40 words square, ≤70 otherwise) |
+| `source` | no | citation under the quote; defaults to the reference |
+| `copyright` | no | ignored when the translation has its own |
+
+Returns `{ image: { id, verseId, signedUrl, signedUrlError, size, model, ... }, creditsCharged }`.
+`signedUrl` works for 24 hours; if it is null, fetch the image later with
+`images --id`. A `402` means the account is out of credits.
 
 ### `chats` — conversations with verse context
 CLI options: `--id` (UUID; returns the full message list), `--limit`, `--offset`.

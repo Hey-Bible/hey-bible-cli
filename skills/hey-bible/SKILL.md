@@ -1,6 +1,6 @@
 ---
 name: hey-bible
-description: Look up, search, and reference Bible verses and Scripture via the Hey Bible API. Use when the user asks to find, quote, look up, or cross-reference Bible verses, passages, chapters, or translations, or to read their saved Hey Bible favorites, notes, verse images, or chats. Returns Scripture text and structured JSON.
+description: Look up, search, and reference Bible verses and Scripture via the Hey Bible API. Use when the user asks to find, quote, look up, or cross-reference Bible verses, passages, chapters, or translations, or to read their saved Hey Bible favorites, notes, verse images, or chats. Can also generate a new AI picture for a verse (this spends the user's Hey Bible credits, so ask first). Returns Scripture text and structured JSON.
 version: 1.0.0
 license: MIT
 compatibility: Requires Node.js and npx with network access to api.heybible.app
@@ -34,7 +34,8 @@ metadata:
 Give your agent first-class access to the Bible. Look up verses across multiple
 translations, browse the books of Scripture, and read the user's saved Hey Bible
 data (favorites, notes, AI-generated verse images, and chats) — all returned as
-clean, structured JSON.
+clean, structured JSON. It can also draw a new picture for a verse (this spends
+the user's credits).
 
 This skill is powered by the [`@hey-bible/cli`](https://www.npmjs.com/package/@hey-bible/cli)
 package, a thin wrapper over the [Hey Bible API](https://docs.heybible.app).
@@ -84,6 +85,24 @@ npx -y @hey-bible/cli chats --json
 npx -y @hey-bible/cli tags --json
 ```
 
+### Making a verse picture (spends credits)
+
+`generate-image` draws a new AI picture for a verse and saves it to the user's
+account. **It spends the user's Hey Bible credits, so ask the user before running
+it.** It returns the new image's id, the credits charged, and a signed URL that
+works for 24 hours. It needs `@hey-bible/cli` 1.1.0 or later, so these examples
+pin `@^1.1.0`; an older CLI has no `generate-image` command.
+
+```bash
+npx -y @hey-bible/cli@^1.1.0 generate-image Isaiah 40 --start-verse 31 --json
+npx -y @hey-bible/cli@^1.1.0 generate-image Psalms 23 --start-verse 1 --theme watercolor --size portrait --json
+npx -y @hey-bible/cli@^1.1.0 generate-image John 3 --start-verse 16 --theme custom --theme-content "a lantern on a hill" --json
+```
+
+If `image.signedUrl` is null, the image was still saved: fetch it later with
+`images --id <id>` rather than generating it again. A `402` error means the
+account is out of credits.
+
 ## Commands
 
 | Command | Description |
@@ -94,6 +113,7 @@ npx -y @hey-bible/cli tags --json
 | `favorites` | List favorited verses with their notes, images, conversations, and tags. Options: `--tag`, `--limit`, `--offset`. |
 | `notes` | List verse notes. Options: `--id`, `--limit`, `--offset`. |
 | `images` | List AI-generated verse images. `--id` returns a signed URL. |
+| `generate-image <book> <chapter>` | Draw a verse picture and save it. **Spends credits.** Options: `--start-verse`, `--end-verse`, `--bible-id`, `--theme`, `--theme-content`, `--size`, `--model`, `--quote`, `--source`, `--copyright`. |
 | `chats` | List chat conversations with verse context. Options: `--id`, `--limit`, `--offset`. |
 | `tags` | List the user's tags. |
 
@@ -101,8 +121,9 @@ npx -y @hey-bible/cli tags --json
 
 - Verse `content` is returned as HTML (with `<sup>` verse numbers) inside the
   JSON. Strip tags when presenting the text to the user.
-- The API is read-oriented. `search` is the only call with a side effect: it
-  saves the looked-up passage to the user's Hey Bible account.
+- Two commands have side effects: `search` saves the looked-up passage to the
+  user's Hey Bible account, and `generate-image` spends credits and saves a new
+  image. Everything else only reads.
 - Book names accept natural forms like `"John"`, `"Genesis"`, and
   `"1 Corinthians"`. Quote multi-word book names in the shell.
 
