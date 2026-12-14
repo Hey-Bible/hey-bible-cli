@@ -25,13 +25,13 @@ npx -y @hey-bible/cli@1.1.0 favorites --tag faith --json
 ### "Read me God's covenant with Noah" (Genesis 8:20-9:17)
 
 ```bash
-npx -y @hey-bible/cli search Genesis 8 --start-verse 20 --end-chapter 9 --end-verse 17 --json
+npx -y @hey-bible/cli@1.1.0 search Genesis 8 --start-verse 20 --end-chapter 9 --end-verse 17 --json
 ```
 
 ### "How many credits do I have left?"
 
 ```bash
-npx -y @hey-bible/cli credits --json
+npx -y @hey-bible/cli@1.1.0 credits --json
 ```
 
 ### "Show me the verse image I generated last"
